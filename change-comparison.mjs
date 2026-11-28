@@ -3,7 +3,8 @@
 import {placeWishes} from './workspace-model.mjs';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
-const money=value=>finite(value)?`¥${value.toLocaleString('zh-CN',{maximumFractionDigits:2})}`:'待核价';
+const yen=value=>`¥${value.toLocaleString('zh-CN',{maximumFractionDigits:2})}`;
+const money=value=>finite(value)?`参考价 ${yen(value)}`:'参考价';
 const number=value=>finite(value)?String(value):'待核对';
 const list=value=>Array.isArray(value)?value:[];
 const stamp=value=>{
@@ -15,18 +16,17 @@ const date=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?val
 const version=plan=>Number.isInteger(plan?.version)?`v${plan.version}`:'已保存方案';
 const reference=plan=>plan?.mode==='live'||plan?.completePrice===false||!finite(plan?.total);
 const cost=(subject,plan)=>({amount:finite(subject?.total)?subject.total:finite(subject?.estimateTotal)?subject.estimateTotal:null,reference:reference(plan)||!finite(subject?.total)});
-const costText=value=>`${value.reference?'参考估算':'估算'} ${money(value.amount)}`;
+const costText=value=>money(value.amount);
 const deltaText=(before,after)=>{
- if(!finite(before.amount)||!finite(after.amount))return '费用尚不完整，差额待核价';
+ if(!finite(before.amount)||!finite(after.amount))return '差额见参考价';
  const delta=Math.round((after.amount-before.amount)*100)/100;
- const prefix=before.reference||after.reference?'参考估算':'估算';
- return delta===0?`${prefix}不变`:`${prefix}${delta>0?'增加':'减少'} ${money(Math.abs(delta))}`;
+ return delta===0?'参考价不变':`参考价${delta>0?'增加':'减少'} ${yen(Math.abs(delta))}`;
 };
 const row=(title,before,after,status='')=>`<div class="comparison-row"><dt>${esc(title)}${status?`<span class="comparison-change${status==='保留'?' is-kept':''}">${esc(status)}</span>`:''}</dt><dd><span class="comparison-sr">变更前：</span>${before}</dd><dd><span class="comparison-sr">当前方案：</span>${after}</dd></div>`;
 const legKey=leg=>leg?JSON.stringify([leg.id,leg.from,leg.to,leg.startAt,leg.endAt]):null;
 function leg(leg,plan){
  if(!leg)return '<span class="comparison-muted">无这段交通记录</span>';
- return `<strong>${esc(leg.from||'出发地待核')} → ${esc(leg.to||'目的地待核')}</strong><span>${esc(stamp(leg.startAt))}</span><span>抵达 ${esc(stamp(leg.endAt))}</span>${leg.flight?`<span>${esc(leg.flight)}</span>`:''}<small>${reference(plan)?'参考票价':'票价'} ${money(leg.price)}</small>`;
+ return `<strong>${esc(leg.from||'出发地待核')} → ${esc(leg.to||'目的地待核')}</strong><span>${esc(stamp(leg.startAt))}</span><span>抵达 ${esc(stamp(leg.endAt))}</span>${leg.flight?`<span>${esc(leg.flight)}</span>`:''}<small>${money(leg.price)}</small>`;
 }
 const allocation=(plan,member)=>list(plan?.hotel?.allocations).find(a=>list(a.memberIds).includes(member?.id));
 const stayKey=(plan,member)=>{
@@ -37,7 +37,7 @@ const stayKey=(plan,member)=>{
 function stay(plan,member){
  if(!member)return '<span class="comparison-muted">无这位成员的住宿记录</span>';
  const a=allocation(plan,member),share=finite(member.hotelShare)?member.hotelShare:member.hotelEstimate;
- return `<strong>${esc(plan?.hotel?.name||'住宿待核对')}</strong>${a?.label?`<span>${esc(a.label)}</span>`:''}<span>${esc(date(member.stayStart||plan?.start))} 至 ${esc(date(member.stayEnd||plan?.end))}</span><span>${finite(member.stayNights)?`${member.stayNights} 晚`:'晚数待核对'}</span><small>${reference(plan)||!finite(member.hotelShare)?'参考承担':'承担'} ${money(share)}</small>`;
+ return `<strong>${esc(plan?.hotel?.name||'住宿待核对')}</strong>${a?.label?`<span>${esc(a.label)}</span>`:''}<span>${esc(date(member.stayStart||plan?.start))} 至 ${esc(date(member.stayEnd||plan?.end))}</span><span>${finite(member.stayNights)?`${member.stayNights} 晚`:'晚数待核对'}</span><small>${money(share)}</small>`;
 }
 const lock='<svg class="comparison-lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2M4 7h8v6H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const short=value=>{const text=stamp(value);return text==='时间待核对'?text:text.slice(5).replace('-','/');};
@@ -92,5 +92,5 @@ export function renderChangeComparison(room){
  const oldNights=nights(before)??shared.oldRoomNights,newNights=nights(after)??shared.newRoomNights;
  const oldCost=cost(before,before),newCost=cost(after,after);
  const paid=paidKeys(room);
- return `<section class="change-comparison" aria-label="改期前后对比"><header class="comparison-heading"><div><p>变更前 ${esc(version(before))} → 当前 ${esc(version(after))}</p><h2>改期后，谁的安排变了</h2></div></header><dl class="comparison-metrics">${metric('共同会合窗口',`${number(oldHours)} 小时`,`${number(newHours)} 小时`)}${metric('共同住宿',`${number(oldNights)} 房晚`,`${number(newNights)} 房晚`)}${metric('全组整趟费用',costText(oldCost),costText(newCost),deltaText(oldCost,newCost))}</dl>${wishes(room,before,after)}<div class="comparison-people">${ids.map(id=>memberCard(room,before,after,id,paid)).join('')}</div><p class="comparison-caption">北京时间 · 参考估算不是含费实付价</p>${retained(room)}</section>`;
+ return `<section class="change-comparison" aria-label="改期前后对比"><header class="comparison-heading"><div><p>变更前 ${esc(version(before))} → 当前 ${esc(version(after))}</p><h2>改期后，谁的安排变了</h2></div></header><dl class="comparison-metrics">${metric('共同会合窗口',`${number(oldHours)} 小时`,`${number(newHours)} 小时`)}${metric('共同住宿',`${number(oldNights)} 房晚`,`${number(newNights)} 房晚`)}${metric('全组整趟费用',costText(oldCost),costText(newCost),deltaText(oldCost,newCost))}</dl>${wishes(room,before,after)}<div class="comparison-people">${ids.map(id=>memberCard(room,before,after,id,paid)).join('')}</div><p class="comparison-caption">北京时间 · 参考价不是含费实付价</p>${retained(room)}</section>`;
 }

@@ -90,10 +90,32 @@ function genericStops(city, style) {
   ];
 }
 
+function poiNames(pois) {
+  return (pois?.items || []).map(item => item.name || item.title).filter(Boolean);
+}
+
+function withPoiNames(city, style, names) {
+  const base = genericStops(city, style);
+  names.slice(0, 4).forEach((name, index) => {
+    const target = base[index + 1];
+    if (!target) return;
+    target.name = name;
+    target.area = '参考地点';
+    target.wishTag = '景点';
+  });
+  return base;
+}
+
 function buildStops(room, style) {
   const city = room?.destination || '杭州';
-  const preset = CITY_SPOTS[city];
-  const base = preset ? (preset[style] || preset.relaxed).map(s => ({ ...s })) : genericStops(city, style);
+  const pois = room?.pois;
+  if (pois?.status === 'empty') return [];
+  const names = poiNames(pois);
+  const base = pois?.status === 'success' && names.length
+    ? withPoiNames(city, style, names)
+    : pois?.status === 'error'
+      ? genericStops(city, style).map(stop => ({ ...stop, routeKind: '演示路线' }))
+      : (CITY_SPOTS[city] ? (CITY_SPOTS[city][style] || CITY_SPOTS[city].relaxed).map(s => ({ ...s })) : genericStops(city, style));
 
   // 将大家确认的「必去/想去」愿望智能融入路线节点
   const wishes = [
@@ -165,7 +187,10 @@ export function summarizeDays(room) {
   });
 }
 
-export function quickWishesFor(city) {
+export function quickWishesFor(city, pois) {
+  if (pois?.status === 'empty') return [];
+  const names = pois?.status === 'success' ? poiNames(pois) : [];
+  if (names.length) return names.slice(0, 6);
   const presets = {
     成都: ['人民公园喝茶', '社区老火锅', '大熊猫基地', '玉林路漫步', '东郊记忆', '宽窄巷子'],
     杭州: ['西湖摇橹船', '灵隐寺祈福', '龙井村喝茶', '杭帮菜聚餐', '杨公堤日落', '小河直街'],
@@ -177,6 +202,10 @@ export function quickWishesFor(city) {
 
 export function renderAiItinerary(room, style = 'relaxed', activeIndex = 0) {
   const city = room?.destination || '杭州';
+  if (room?.pois?.status === 'empty') {
+    return `<section class="panel ai-route-panel" aria-labelledby="ai-route-title"><div class="ai-route-header"><div class="ai-route-title"><h2 id="ai-route-title">${esc(city)}路线</h2></div></div><p>没查到</p></section>`;
+  }
+  const demo = room?.pois?.status === 'error';
   const stops = buildStops(room, style);
   const safeIdx = Math.max(0, Math.min(activeIndex, stops.length - 1));
   const active = stops[safeIdx];
@@ -194,7 +223,8 @@ export function renderAiItinerary(room, style = 'relaxed', activeIndex = 0) {
     <div class="ai-route-header">
       <div class="ai-route-title">
         <h2 id="ai-route-title">${esc(city)} ${days.length} 日路线</h2>
-        <span class="pill">行程路线参考</span>
+        <span class="pill">${demo ? '演示路线' : '行程路线参考'}</span>
+        ${demo ? '<p>未接通</p>' : ''}
       </div>
       <div class="ai-style-tabs" role="tablist" aria-label="切换行程风格">
         ${STYLES.map(([key, label]) => `<button type="button" role="tab" aria-selected="${key === style}" data-action="ai-style:${key}" class="${key === style ? 'selected' : ''}">${label}</button>`).join('')}

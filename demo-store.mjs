@@ -11,7 +11,7 @@ export class DemoStore {
   const {room,member}=core.authenticate(roomId,access);validateTurn(member,data);
   const context=conversationContext(room,member),text=data.text.trim();let result;
   try{result=await this.interpret({draft:context.draft,turns:[...context.turns,{role:'user',text}].slice(-7).map(t=>({role:t.role,text:t.text.slice(0,500)})),personal:true});}
-  catch(e){const reason=String(e.message||'百炼暂未响应').slice(0,40),rules=ruleTurn(context,text,{personal:true,now:this.clock()});result={...rules,answer:`这次没有连上百炼（${reason}），已改用规则整理。\n${rules.answer}`,fallback:reason};}
+  catch(e){const reason=String(e.message||'百炼暂未响应').slice(0,40),rules=ruleTurn(context,text,{personal:true,now:this.clock()});result={...rules,answer:`这次没用上 AI。这次没有连上百炼（${reason}），已改用规则整理。\n${rules.answer}`,fallback:reason};}
   return core.conversation(roomId,access,data,result);
  }
  core(){return new GroupCore({clock:this.clock,

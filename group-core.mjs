@@ -1,6 +1,7 @@
 import {clone,fail,defaults,weekend,invalidate,log,perform,tick,inputsReady,CHECK_MS} from './group-engine.mjs';
 import {makeConversation,seedConversation} from './conversation.mjs';
 import {listHandoff,reconcileHandoff} from './group-handoff.mjs';
+import {OPEN_DESTINATIONS,isDomesticCity,domesticRefusal} from './destinations.mjs';
 const randomUUID=()=>globalThis.crypto.randomUUID();
 const limit=(value,n)=>String(value||'').trim().slice(0,n);
 export class GroupCore {
@@ -15,17 +16,16 @@ export class GroupCore {
  create(input={}) {
   const now=this.clock(),access=this.token(),ownerId=randomUUID(),dates=weekend(now);
   const name=limit(input.name,20);if(!name)fail('请填写你的称呼');
-  // Inline on purpose: dist serves this file, so it cannot import public/destinations.mjs. Keep in step with OPEN_DESTINATIONS.
-  const open=['上海','成都','杭州','厦门'];
   const named=limit(input.destination,20);
-  if(named&&!open.includes(named))fail(`${named}暂未开放，目前可选上海/成都/杭州/厦门。`);
+  if(input.dataMode==='live'){if(named&&!isDomesticCity(named))fail(domesticRefusal(named));}
+  else if(named&&!OPEN_DESTINATIONS.includes(named))fail(`${named}暂未开放，目前可选上海/成都/杭州/厦门。`);
   const destination=named||'成都';
   const room={id:randomUUID(),title:limit(input.title,50)||`${destination}周末见`,destination,ownerId,revision:0,createdAt:now,updatedAt:now,
    conditionVersion:1,planVersion:0,stage:'collecting',roomMode:'twin',reserve:700,minHours:12,maxWait:120,
    arrangement:input.arrangement==='organizer'?'organizer':'shared',arrivalMode:input.arrivalMode==='independent'?'independent':'together',splitMode:'nights',roomGroups:{},retainedOrders:[],losses:[],
    members:[{id:ownerId,name,joined:true,accessHash:this.digest(access),profile:defaults(0,dates),confirmed:false,consent:null,memory:null}],
    ideas:[],candidates:[],planErrors:[],plan:null,previousPlan:null,changeReason:'',watch:null,batch:null,batches:[],events:[]};
-  room.members[0].conversation=seedConversation(input.conversation,destination);
+  room.members[0].conversation=seedConversation(input.conversation,destination,{openCities:input.dataMode==='live'});
   const count=input.count===undefined?2:Number(input.count);if(!Number.isInteger(count)||count<1||count>6)fail('请选择1–6位出行者');
   for(let i=1;i<count;i++)this.addInvite(room,i===1?(limit(input.friend,20)||'朋友'):`同行 ${i+1}`,now);
   log(room,`${name}发起了${count===1?'单人':'多人'}旅行，可以先整理草稿再邀请。`,now);

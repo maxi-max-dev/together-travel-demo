@@ -90,6 +90,22 @@ export const GLOBAL_DESTINATIONS = [
 // Cities a new trip can actually use. Suggestions must not offer anything outside this list.
 export const OPEN_DESTINATIONS = ['上海', '成都', '杭州', '厦门'];
 
+export const COMMON_CITIES = [
+  ...OPEN_DESTINATIONS.map(name => ({ name, kind: '案例' })),
+  ...['重庆', '北京', '广州', '深圳', '西安', '南京', '苏州', '武汉', '长沙', '昆明', '青岛', '三亚', '桂林', '丽江', '大连', '哈尔滨', '天津', '郑州'].map(name => ({ name, kind: '真实查询' }))
+];
+
+export function isDomesticCity(name){
+  const value=String(name||'').trim();
+  return /^[\u4e00-\u9fa5]{2,12}$/.test(value)&&!GLOBAL_DESTINATIONS.includes(value);
+}
+export function domesticRefusal(name){
+  const value=String(name||'').trim();
+  if(GLOBAL_DESTINATIONS.includes(value))return '这版真实试用先查国内城市';
+  if(!isDomesticCity(value))return '请填写国内城市';
+  return '';
+}
+
 export const ALL_DESTINATIONS = [...new Set([...CHINA_DESTINATIONS, ...GLOBAL_DESTINATIONS])];
 
 export const QUICK_PICKS = ['杭州', '成都', '大理', '三亚', '厦门', '东京', '首尔', '曼谷', '新加坡', '巴黎', '瑞士', '冰岛'];

@@ -738,6 +738,12 @@ fieldset.field legend { font-size: 15px; font-weight: 500; color: var(--secondar
   padding: 12px 16px;
   color: #1f3982;
 }
+.chat-progress { margin: 0 0 6px; color: var(--secondary); }
+.chat-card { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.chat-card p { margin: 4px 0; }
+.chat-card .inline-actions { margin-top: 8px; }
+.chat-replies { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chat-replies button { padding: 8px 14px; font-size: 14px; border: 1px solid var(--line-strong); border-radius: var(--r-ctrl); min-height: 40px; background: var(--surface); color: var(--secondary); }
 .conversation-examples { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0 var(--sp-4); }
 .conversation-examples button {
   padding: 8px 14px;
@@ -2580,4 +2586,21 @@ html, body {
   .hero-stage.hero-fit { padding: 12px 16px 8px !important; }
   .landing-chat { padding: 0 16px 20px; }
   .trip-cover { flex-direction: column; }
+  .invite-banner { flex-wrap: wrap; margin: 12px 16px; }
+  .invite-banner input, .invite-banner button { width: 100%; }
 }
+
+.invite-banner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 16px auto;
+  padding: 16px;
+  max-width: var(--max-app);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+}
+.invite-banner p { margin: 0; font-weight: 600; white-space: nowrap; }
+.invite-banner input { flex: 1; min-width: 0; font: 14px var(--data); }
+.invite-banner button { flex: none; }

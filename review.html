@@ -51,7 +51,7 @@
       <div class="review-section-heading"><p class="review-kicker">再试两个关键时刻</p><h2 id="review-continue-title">信息不全，也有明确的下一步。</h2></div>
       <article class="review-path">
         <span class="review-path-label">缺完整报价时</span>
-        <div><h3>从“待核价”接着往下走</h3><p>查看缺项，记录自己的交通或公共住宿核对结果，保留来源与时间，再导出人工交接单。</p></div>
+        <div><h3>从参考价接着往下走</h3><p>查看缺项，记录自己的交通或公共住宿核对结果，再导出人工交接单。</p></div>
         <a class="button secondary" href="./index.html#sample=pricing&amp;view=handoff" data-demo-path="index.html#sample=pricing&amp;view=handoff">体验核价接续 <span aria-hidden="true">→</span></a>
       </article>
       <article class="review-path" data-live-only hidden>
@@ -73,11 +73,11 @@
 
     <section class="review-details" aria-label="能力与验证说明">
       <details>
-        <summary>这里哪些是模拟，百炼和 FlyAI 各做什么？<span aria-hidden="true">＋</span></summary>
+        <summary>这里哪些是模拟，助手和查询各做什么？<span aria-hidden="true">＋</span></summary>
         <div class="review-detail-body">
-          <p><strong>当前公开演练：</strong>使用本地规则整理文字和计算方案，机酒行情、订单、付款、退订均为模拟。数据保存在当前浏览器，页面关闭后停止模拟跟进。本页不调用百炼或 FlyAI。</p>
-          <dl class="review-roles"><div><dt>百炼 · 理解与解释</dt><dd>服务器版用模型整理自然语言需求、提取条件和解释候选。条件由本人核对，模型不代替本人同意，也不生成价格或库存事实。</dd></div><div><dt>FlyAI · 查询候选</dt><dd>服务器版查询航班和酒店参考候选，支持复查与重排。完整含费价、房型总价与足量库存尚未补齐，真实数据模式继续停在待核价。</dd></div><div><dt>程序规则 · 计算与权限</dt><dd>核对多人约束、分摊、版本和授权，决定何时保留原单、何时需要再次确认。所有下单仍模拟。</dd></div></dl>
-          <p data-live-only hidden><strong>实时理解已开启。</strong>“我的对话”里的话会发到服务器，由百炼模型整理成条件草稿，对话框显示模型名。每位访客有体验额度；额度用完或模型未响应时，自动改用规则整理并如实标注。模型只整理草稿，本人核对后才生效，价格与订单仍全部模拟。</p>
+          <p><strong>当前公开演练：</strong>使用本地规则整理文字和计算方案，机酒行情、订单、付款、退订均为模拟。数据保存在当前浏览器，页面关闭后停止模拟跟进。本页不调用百炼，也不查询外部价格。看到的价格只写参考价。</p>
+          <dl class="review-roles"><div><dt>百炼 · 理解与解释</dt><dd>服务器版用模型整理自然语言需求、提取条件和解释候选。条件由本人核对，模型不代替本人同意，也不生成价格或库存事实。</dd></div><div><dt>查询候选</dt><dd>服务器版查询航班、高铁、酒店和景点。看到的价格只写参考价。完整含税价、房型总价与库存不在这轮展示。</dd></div><div><dt>程序规则 · 计算与权限</dt><dd>核对多人约束、分摊、版本和授权，决定何时保留原单、何时需要再次确认。所有下单仍模拟。</dd></div></dl>
+          <p data-live-only hidden><strong>实时理解已开启。</strong>“我的对话”里的话会发到服务器，由百炼模型整理成条件草稿，对话框显示模型名。每位访客有体验额度；额度用完或模型未响应时，会说明这次没用上 AI，并改用规则整理。模型只整理草稿，本人核对后才生效。价格只写参考价，订单仍是模拟。</p>
           <p class="review-dependency" data-live-hide><strong>真实 AI 恢复待验。</strong>百炼先前出现账户限制，当前没有把静态演练当作账户恢复证明。跨设备真人试用需 Max 提供专属创建入口或成员邀请，并完成账户和真实流程复验。</p>
           <a class="review-text-link" href="https://maxxam.xyz/together/" target="_blank" rel="noopener noreferrer">查看服务器内测入口 ↗</a>
         </div>

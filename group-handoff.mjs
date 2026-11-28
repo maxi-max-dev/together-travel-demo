@@ -55,7 +55,7 @@ function cleanRecord(r){
 }
 function gaps(item,record){
  if(!record)return ['尚未保存人工核价记录'];
- return [...(!positive(record.total)?['含税费完整总额']:[]),...(!handoffSourceUrl(record.sourceUrl)?['飞猪来源链接']:[]),...item.checks.filter(c=>record.checks?.[c.key]!==true).map(c=>c.label)];
+ return [...(!positive(record.total)?['含税费完整总额']:[]),...(!handoffSourceUrl(record.sourceUrl)?['来源链接']:[]),...item.checks.filter(c=>record.checks?.[c.key]!==true).map(c=>c.label)];
 }
 const bindingMatches=(r,p,item)=>r.planVersion===p.version&&r.conditionVersion===p.conditionVersion&&r.itemKey===item.key&&r.identity===item.identity;
 const currentVersion=(room,p)=>!!p&&Number.isInteger(p.version)&&p.version>0&&Number.isInteger(p.conditionVersion)&&p.conditionVersion>0&&p.conditionVersion===room.conditionVersion;
@@ -93,7 +93,7 @@ export function listHandoff(room,viewerId){
  const knownTotal=items.reduce((sum,i)=>sum+(i.record?.total||0),0);
  const total=status==='recorded'?Math.round(knownTotal*100)/100:null;
  const mine=items.filter(i=>i.canEdit&&i.status!=='recorded');
- const nextStep=status==='no-plan'?'先选择共同方案，再核对每项商品。':status==='stale-plan'?'出行条件已变化，先重新安排；旧记录仅保留作参考。':status==='recorded'?'人工条目已录齐，可以导出交接清单；在飞猪下单前仍需重新核对实时价格、库存和本人预算。':mine.length?`继续核对你负责的 ${mine.length} 项；可以先保存已知部分，缺项会继续标出。`:'你的人工条目已录齐，等待其他成员补齐，再导出交接清单。';
+ const nextStep=status==='no-plan'?'先选择共同方案，再核对每项商品。':status==='stale-plan'?'出行条件已变化，先重新安排；旧记录仅保留作参考。':status==='recorded'?'人工条目已录齐，可以导出交接清单；下单前仍需重新核对实时价格、库存和本人预算。':mine.length?`继续核对你负责的 ${mine.length} 项；可以先保存已知部分，缺项会继续标出。`:'你的人工条目已录齐，等待其他成员补齐，再导出交接清单。';
  const result={status,planVersion:p?.version??null,conditionVersion:p?.conditionVersion??null,items,completed,total,knownTotal:Math.round(knownTotal*100)/100,nextStep,notice:HANDOFF_NOTICE,history:history.filter(r=>!selected.has(r.id))};
  // Explicit allowlist: never spread room, profiles, private chat or consent caps here.
  result.export={title:text(room.title,100),destination:text(p?.destination||room.destination,40),planVersion:result.planVersion,conditionVersion:result.conditionVersion,status,total,notice:HANDOFF_NOTICE,nextStep,items:items.map(i=>({key:i.key,label:i.label,details:copy(i.details),status:i.status,missing:copy(i.missing),assignedToName:text(room.members?.find(m=>m.id===i.assignedTo)?.name,40),record:i.record?{total:i.record.total,sourceUrl:i.record.sourceUrl,checks:cleanChecks(i.record.checks,i.checks),note:i.record.note,at:i.record.at,byName:i.record.byName}:null}))};
@@ -118,9 +118,9 @@ export function saveHandoff(room,viewerId,input={},now=Date.now()){
  if(total===''||total===null)total=null;
  else{requireThat(typeof total==='number'||(typeof total==='string'&&total.trim()!==''),'请填写有效的含费总额');total=Number(total);requireThat(positive(total),'含费总额需为 0 以上、10000000 以下的有限数值');requireThat(Math.abs(total*100-Math.round(total*100))<0.00001,'含费总额最多保留两位小数');}
  const rawUrl=has('sourceUrl')?input.sourceUrl:previous?.sourceUrl??'';
- requireThat(typeof rawUrl==='string','请填写飞猪来源链接');
+ requireThat(typeof rawUrl==='string','请填写来源链接');
  const sourceUrl=rawUrl.trim()?handoffSourceUrl(rawUrl):'';
- requireThat(!rawUrl.trim()||sourceUrl,'来源链接须为 HTTPS 飞猪 / Fliggy 页面，且不能含登录凭据');
+ requireThat(!rawUrl.trim()||sourceUrl,'来源链接须为 HTTPS 页面，且不能含登录凭据');
  if(has('checks')){requireThat(input.checks&&typeof input.checks==='object'&&!Array.isArray(input.checks),'请逐项核对勾选状态');for(const c of item.checks)if(Object.prototype.hasOwnProperty.call(input.checks,c.key))requireThat(typeof input.checks[c.key]==='boolean','核价勾选项必须明确选择');}
  const checks=cleanChecks({...previous?.checks,...input.checks},item.checks);
  const record={id:globalThis.crypto.randomUUID(),itemKey:item.key,itemLabel:item.label,identity:item.identity,planVersion:p.version,conditionVersion:p.conditionVersion,total,sourceUrl,checks,note:has('note')?text(input.note,500):text(previous?.note,500),at:now,byId:viewerId,byName:text(actor.name,40),details:copy(item.details)};

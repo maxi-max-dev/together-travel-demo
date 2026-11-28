@@ -1,5 +1,6 @@
 import {paidOrders,travelerId,payerFor,attachLedger,orderSpec,paidConflicts,canCarryConsent,agreementKey} from './group-policy.mjs';
 import {saveHandoff} from './group-handoff.mjs';
+import {OPEN_DESTINATIONS,isDomesticCity,domesticRefusal} from './destinations.mjs';
 // v4 domain logic. Every fare, timetable, lodging and order is synthetic.
 const randomUUID=()=>globalThis.crypto.randomUUID();
 
@@ -58,6 +59,7 @@ export function profilePatch(room,id,input,now=Date.now()) {
   budget:p.budget===null?null:bounded(p.budget,1,1000000,'个人预算'),shareBudget:p.shareBudget===true,
   likes:preferenceList(p.likes),musts:preferenceList(p.musts),avoids:preferenceList(p.avoids),
   noRedEye:p.noRedEye===true,directOnly:p.directOnly===true,destinations,prefs:text(p.prefs,300),brief:text(p.brief,3000),remember:p.remember===true};
+ if(['flight','train','drive'].includes(p.mode))profile.mode=p.mode;
  const changed=JSON.stringify(profile)!==JSON.stringify(m.profile)||input.name!==m.name;
  if(changed||room.plan)invalidate(room,`${m.name}更新了本次条件，需要重新核对共同安排。`,now);
  m.name=text(input.name,20);m.profile=profile;m.confirmed=true;m.confirmedAt=now;m.profileRevision=(m.profileRevision||0)+1;
@@ -307,7 +309,9 @@ export function perform(room,id,action,input={},now=Date.now()) {
  if(action==='end-wait') {requireThat(room.watch,'没有跟进任务');room.watch.status='stopped';room.watch.nextCheckAt=null;room.stage='stopped';room.members.forEach(m=>m.consent=null);room.priorConsents={};if(room.batch)room.batch.needsReview=true;log(room,`${member(room,id).name}结束了这次等待，原方案与已付款记录保留。`,now);return;}
 
  if(action==='settings') {
-  owner(room,id);requireThat(Number(input.settingsVersion)===(room.settingsVersion||0),'共同设置已经修改，请查看最新内容后再提交。',409);const destination=text(input.destination,20);requireThat(['上海','成都','杭州','厦门'].includes(destination),'请选择示例目的地');
+  owner(room,id);requireThat(Number(input.settingsVersion)===(room.settingsVersion||0),'共同设置已经修改，请查看最新内容后再提交。',409);const destination=text(input.destination,20);
+  if(room.dataMode==='live')requireThat(isDomesticCity(destination),domesticRefusal(destination)||'请填写国内城市');
+  else requireThat(OPEN_DESTINATIONS.includes(destination),'请选择示例目的地');
   requireThat(['twin','single','assigned'].includes(input.roomMode),'请选择住宿方式');
   const reserve=bounded(input.reserve,0,10000,'每人生活预留'),minHours=bounded(input.minHours,1,96,'最少共同时间'),maxWait=bounded(input.maxWait,0,720,'最长会合等待');
   const roomGroups={};for(const m of room.members)roomGroups[m.id]=text(input['room-'+m.id]||room.roomGroups?.[m.id]||'单间-'+m.name,24);
