@@ -163,9 +163,24 @@ function startWatch(room,now) {
  room.watch={status:'watching',startedAt:now,lastSuccessAt:null,nextCheckAt:now+interval,checks:0,discount:0,failOnce:false,missingHotel:false,quote:clone(p),reference:clone(p),error:null,stopBy:null};
  room.stage='watching';log(room,room.dataMode==='live'?`授权已齐，服务运行时每 ${interval/60000} 分钟复查真实候选；缺少完整核价时不会准备订单。`:'授权已齐，服务端开始每 15 秒检查一次合成行情；关闭页面也可继续。',now);
 }
-export function choose(room,id,now=Date.now()) {
+export function choose(room,id,now=Date.now(),{actor,confirmLoss}={}) {
  const p=room.candidates.find(p=>p.id===id);requireThat(p&&p.conditionVersion===room.conditionVersion,'方案已变化，请重新生成');
- requireThat(paidConflicts(room,p).length===0,'新方案与已付款项目冲突，请付款人先核对模拟退订损失；其他已付项目保留。');
+ const conflicts=paidConflicts(room,p);
+ if(conflicts.length){
+  requireThat(confirmLoss===true,'新方案与已付款项目冲突，请付款人先核对模拟退订损失；其他已付项目保留。');
+  requireThat(conflicts.every(c=>c.ownerId===actor),'冲突的已付项目需要付款人本人确认模拟退订损失。',403);
+  const source=room.batch?.plan||room.plan||room.previousPlan;
+  for(const c of conflicts){
+   const item=[...(room.batch?.items||[]),...(room.retainedOrders||[])].filter(x=>x.id===c.id);
+   const fee=c.fee,people=item[0].kind==='hotel'?source.members:[{id:travelerId(item[0])}];
+   room.losses??=[];room.refunds??=[];
+   people.forEach((m,i)=>room.losses.push({orderId:c.id,travelerId:m.id,payerId:c.ownerId,amount:Math.floor(fee/people.length)+(i<fee%people.length?1:0)}));
+   for(const x of item){x.status='cancelled';x.cancelledAt=now;x.refundFee=fee;x.refundedAmount=x.amount-fee;}
+   room.refunds.push(clone(item[0]));
+   log(room,`${c.label}已模拟退订，扣除模拟损失 ¥${fee}；真实退改规则尚未接入。`,now,'decision');
+  }
+  attachLedger(room,p);recost(room,p);
+ }
  const old=room.batch?.plan||room.watch?.quote||room.plan||room.previousPlan;
  const consents={...room.priorConsents};for(const m of room.members)if(m.consent)consents[m.id]=clone(m.consent);
  room.retainedOrders=paidOrders(room).map(clone);
@@ -312,7 +327,7 @@ export function perform(room,id,action,input={},now=Date.now()) {
   const result=calculate(room,now,true,true);room.candidates=result.plans;room.planErrors=result.errors;
   log(room,result.plans.length?'已按每个人的条件重新计算共同方案。':'暂未生成可行示例方案，请处理显示的缺口。',now,result.plans.length?'info':'decision');return;
  }
- if(action==='choose')return choose(room,input.planId,now);
+ if(action==='choose')return choose(room,input.planId,now,{actor:id,confirmLoss:input.confirmLoss===true});
  if(action==='consent')return consent(room,id,input,now);
  if(action==='pause') {requireThat(room.watch&&!['orders','completed','expired','stopped'].includes(room.watch.status),'当前没有可暂停的跟进');room.watch.status='paused';room.watch.pausedBy=id;room.watch.nextCheckAt=null;room.stage='paused';log(room,`${member(room,id).name}暂停了共同委托。`,now);return;}
  if(action==='resume') {requireThat(room.watch?.status==='paused','当前没有暂停');requireThat(room.watch.pausedBy===id,'由暂停的成员恢复，或重新共同授权',403);room.watch.status='watching';room.watch.nextCheckAt=now;room.stage='watching';log(room,'已恢复委托，下次检查会重新核对全部条件。',now);return;}

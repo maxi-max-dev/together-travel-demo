@@ -19,7 +19,7 @@ export function makeConversation(room,member,input,result,now){
  const next=result||ruleTurn(state,input.text,{personal:true,now});
  return {revision:state.revision+1,profileRevision:state.profileRevision,draft:cleanDraft(next.draft),pending:next.pending,
   turns:[...state.turns,{role:'user',text:input.text.trim()},{role:'assistant',text:String(next.answer||'请核对条件草稿。').slice(0,1800)}].slice(-80),
-  source:next.source,receipt:next.receipt,updatedAt:now};
+  source:next.source,receipt:next.receipt,fallback:next.fallback,updatedAt:now};
 }
 export function seedConversation(input,destination){
  if(!input)return undefined;

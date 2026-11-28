@@ -41,3 +41,29 @@ export function journeyProgress(room) {
     {label:'预订交接',done:room.stage==='completed'}
   ];
 }
+
+// Where each must/like from confirmed members lands in a plan's shared window.
+// Pure and deterministic: it only reads fields the server already projects.
+const DAY=86400000,at=(d,h,m=0)=>Date.parse(`${d}T${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:00+08:00`);
+const dayOf=t=>new Date(t+8*3600000).toISOString().slice(0,10);
+const weekday=d=>'日一二三四五六'[new Date(d+'T12:00:00+08:00').getUTCDay()];
+export const sleepsIn=room=>room.members.some(m=>m.confirmed&&/(?:别|不要|不想|避免|不).{0,4}早起|晚点起|睡到自然醒/.test(m.profile?.prefs||''));
+export function wishList(room){
+ const seen=new Map();
+ const add=(title,kind,who)=>{const key=title.trim();if(!key)return;const row=seen.get(key)||{title:key,kind:'like',by:[]};if(kind==='must')row.kind='must';if(who&&!row.by.includes(who))row.by.push(who);seen.set(key,row);};
+ for(const m of room.members.filter(m=>m.confirmed)){for(const t of m.profile?.musts||[])add(t,'must',m.name);for(const t of m.profile?.likes||[])add(t,'like',m.name);}
+ for(const i of room.ideas||[]){const votes=Object.values(i.votes||{});if(votes.includes('avoid'))continue;if(votes.includes('must'))add(i.title,'must');}
+ const avoided=new Set(room.members.filter(m=>m.confirmed).flatMap(m=>m.profile?.avoids||[]));
+ return [...seen.values()].filter(w=>!avoided.has(w.title)).sort((a,b)=>(a.kind==='must'?0:1)-(b.kind==='must'?0:1));
+}
+export function placeWishes(room,plan){
+ const late=sleepsIn(room),wishes=wishList(room);
+ if(!plan||!Number.isFinite(plan.meetAt)||!Number.isFinite(plan.leaveAt))return {late,items:wishes.map(w=>({...w,slot:null}))};
+ const slots=[];
+ for(let t=at(dayOf(plan.meetAt),0);t<=plan.leaveAt;t+=DAY){const d=dayOf(t);
+  for(const [name,from,to] of [['上午',late?[10,0]:[9,0],[12,0]],['下午',[13,30],[17,30]]]){
+   const start=Math.max(at(d,...from),plan.meetAt),end=Math.min(at(d,...to),plan.leaveAt);
+   if(end-start>=2*3600000)slots.push(`周${weekday(d)}${name}`);
+  }}
+ return {late,items:wishes.map((w,i)=>({...w,slot:slots[i]||null}))};
+}
