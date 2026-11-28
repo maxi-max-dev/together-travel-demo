@@ -29,11 +29,22 @@ export function cleanDraft(input={}, {openCities=false}={}){
  return {setup,requirements};
 }
 export function mergeDraft(previous,next,options){const requirements={...previous?.requirements,...next?.requirements};if(next?.requirements&&Object.hasOwn(next.requirements,'datesUnconfirmed')&&next.requirements.datesUnconfirmed===false)delete requirements.datesUnconfirmed;return cleanDraft({setup:{...previous?.setup,...next?.setup},requirements},options);}
-export function nextQuestion(draft,{personal=false,now=Date.now(),openCities=false}={}){
+const monthDay=iso=>`${Number(String(iso).slice(5,7))}/${Number(String(iso).slice(8,10))}`;
+export function spokenProfile(fallback={},said={},destination=''){
+ const keep=said.destinations?.length?said.destinations:destination?[destination]:[];
+ return {...fallback,origin:said.origin||'',start:said.start||'',end:said.end||'',earliest:said.earliest||'',latest:said.latest||'',
+  budget:has(said,'budget')?said.budget:'',noRedEye:said.noRedEye===true,directOnly:said.directOnly===true,prefs:said.prefs||'',
+  mode:said.mode||fallback.mode,likes:said.likes||[],musts:said.musts||[],avoids:said.avoids||[],destinations:keep};
+}
+export function nextQuestion(draft,{personal=false,now=Date.now(),openCities=false,peers=[]}={}){
  const s=draft.setup,p=draft.requirements;
  if(!personal&&!s.count)return {key:'count',text:'这趟一共几个人？可以先只说你自己的想法，朋友的条件等他们确认。'};
  if(!p.origin)return {key:'origin',text:'你自己从哪个城市出发？朋友的出发地可以稍后分别补充。'};
- if(!p.start||!p.end)return {key:'dates',text:p.start?confirmQuestion(p):'你哪天能出发、哪天必须回来？可以说“10月23日到25日”。'};
+ if(!p.start||!p.end){
+  const peer=(peers||[]).find(item=>item?.start&&item?.end);
+  if(peer){const who=peer.name&&peer.name!=='我'?peer.name:'另一位';return {key:'dates',text:`${who}是 ${monthDay(peer.start)}–${monthDay(peer.end)}，要一样吗？`,adopt:{name:who,start:peer.start,end:peer.end}};}
+  return {key:'dates',text:p.start?confirmQuestion(p):'你哪天能出发、哪天必须回来？可以说“10月23日到25日”。'};
+ }
  if(p.end<=p.start||Date.parse(p.start+'T00:00:00+08:00')<=now||Date.parse(p.end)-Date.parse(p.start)>7*86400000)return {key:'dates',text:'再核对一下日期：这版支持未来、一周以内、至少住一晚的旅行。你想哪天去、哪天回？'};
  if(p.datesUnconfirmed)return {key:'confirm-dates',text:confirmQuestion(p)};
  if(!s.destination&&!p.destinations?.length)return {key:'destination',text:openCities?'想先去哪座国内城市？比如重庆、成都、杭州。':'想先聊哪个目的地？这版可以体验上海、成都、杭州、厦门。'};
@@ -41,11 +52,35 @@ export function nextQuestion(draft,{personal=false,now=Date.now(),openCities=fal
  if(!has(p,'directOnly')||!has(p,'noRedEye'))return {key:'flights',text:'航班有什么不能接受的？比如“只坐直飞，不坐红眼”，或“中转、夜间都可以”。'};
  return {key:'ready',text:'已经能整理一份条件草稿了。你还可以补充起降时间、想怎么玩，或者先打开条件核对；朋友仍需确认自己的条件。'};
 }
-export function draftSummary(draft){const s=draft.setup,p=draft.requirements;return [s.count?`${s.count} 人同行`:null,p.origin?`我从${p.origin}出发`:null,s.destination?`先去${s.destination}`:p.destinations?.length?`想去${p.destinations.join(' / ')}`:null,p.start&&p.end?`${p.start} — ${p.end}${p.datesUnconfirmed?'（待确认）':''}`:null,has(p,'budget')?p.budget===null?'先估价，不设上限':`我的整趟上限 ¥${p.budget.toLocaleString('zh-CN')}`:null,has(p,'directOnly')?p.directOnly?'只坐直达':'可以中转':null,has(p,'noRedEye')?p.noRedEye?'避开 23:00–06:00 起降':'可以夜间起降':null,p.earliest?`去程 ${p.earliest} 后起飞`:null,p.latest?`返程 ${p.latest} 前落地`:null,p.prefs,...['likes','musts','avoids'].map(k=>p[k]?.length?({likes:'想去',musts:'一定要去',avoids:'不想去'}[k]+'：'+p[k].join('、')):null)].filter(Boolean);}
+const ASKED={origin:'你自己从哪个城市出发',dates:'哪天',destination:'想先',budget:'预算上限',flights:'航班有什么不能接受','confirm-dates':'对吗'};
+function relevantFollow(key,text){
+ const t=String(text||'');
+ const lookup=/查|好玩|景点|酒店|万豪|火锅|怎么样|下单|付款|签证|东京|订一张|不想逛/;
+ const aboutTrip=/我从|我在|预算|开车|自驾|坐飞机|高铁|火车|动车|哪天|周末|星期|礼拜|出发|回来|回去|日期|几号|\d+月/;
+ if(key==='origin'&&lookup.test(t)&&!/我从|出发地|从哪|哪个城市出发/.test(t))return false;
+ if(key==='dates'&&lookup.test(t)&&!/哪天|日期|周末|星期|礼拜|几号|\d+月|出发|回来|回去/.test(t))return false;
+ if(key==='budget'&&lookup.test(t)&&!/预算|多少钱|花费/.test(t))return false;
+ if(key==='flights'&&!/飞机|航班|直飞|红眼|中转|高铁|火车/.test(t))return false;
+ if(key==='destination'&&lookup.test(t)&&!/去哪|目的地|想去/.test(t))return false;
+ if(['origin','dates','budget','confirm-dates'].includes(key)&&aboutTrip.test(t))return true;
+ if(lookup.test(t)&&!aboutTrip.test(t))return false;
+ return true;
+}
+export function followUpText(draft,options={}){
+ const next=nextQuestion(draft,options);
+ if(next.key==='ready')return next.text;
+ if(!next.text)return '';
+ const prior=(options.history||[]).filter(t=>t.role==='assistant').map(t=>t.text).join('\n');
+ const signature=ASKED[next.key];
+ if((signature&&prior.includes(signature))||prior.includes(next.text))return '';
+ if(options.text&&!relevantFollow(next.key,options.text))return '';
+ return next.text;
+}
+export function draftSummary(draft){const s=draft.setup,p=draft.requirements;const started=Boolean(p.origin||has(p,'budget')||p.mode||s.destination||p.destinations?.length);return [s.count?`${s.count} 人同行`:null,p.origin?`我从${p.origin}出发`:null,s.destination?`先去${s.destination}`:p.destinations?.length?`想去${p.destinations.join(' / ')}`:null,p.start&&p.end?`${p.start} — ${p.end}${p.datesUnconfirmed?'（待确认）':''}`:started?'日期待填写':null,has(p,'budget')?p.budget===null?'先估价，不设上限':`我的整趟上限 ¥${p.budget.toLocaleString('zh-CN')}`:started?'预算待填写':null,has(p,'directOnly')?p.directOnly?'只坐直达':'可以中转':null,has(p,'noRedEye')?p.noRedEye?'避开 23:00–06:00 起降':'可以夜间起降':null,p.earliest?`去程 ${p.earliest} 后起飞`:started?'时刻待填写':null,p.latest?`返程 ${p.latest} 前落地`:null,p.prefs,...['likes','musts','avoids'].map(k=>p[k]?.length?({likes:'想去',musts:'一定要去',avoids:'不想去'}[k]+'：'+p[k].join('、')):null)].filter(Boolean);}
 const cities=['上海','深圳','北京','广州','武汉','南京','成都','杭州','厦门','重庆','西安','长沙','郑州','天津','苏州','昆明','青岛'];
 const number=s=>({'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10}[s]??Number(s));
 // Public Pages has no secrets or server. This deliberately bounded interpreter is labelled in the UI.
-export function ruleTurn(state,text,{personal=false,now=Date.now(),openCities=false}={}){
+export function ruleTurn(state,text,{personal=false,now=Date.now(),openCities=false,peers=[]}={}){
  const input=text.trim(),previous=state.draft||cleanDraft({}, {openCities}),pending=state.pending||nextQuestion(previous,{personal,now,openCities}).key;
  const setup={},requirements={},notices=[];
  const count=input.match(/([一二两三四五六七八九十\d]+)\s*(?:个?人|位)(?!\s*\d)/);
@@ -76,7 +111,9 @@ export function ruleTurn(state,text,{personal=false,now=Date.now(),openCities=fa
  else if(spoken.explicit&&spoken.start&&spoken.end)requirements.datesUnconfirmed=false;
  if(spoken.past&&spoken.pastPhrase)notices.push(`“${spoken.pastPhrase}”是 ${dateLabel(spoken.start)}，已经过去了，没有改成下一周。`);
  if(input.includes('重庆')&&!openCities)notices.push('重庆暂未开放，目前可选上海/成都/杭州/厦门。');
- if(dropped.some(clause=>/开车|赶回|回去|(?:周|星期|礼拜)[日天一二三四五六]|从|在(?:成都|重庆|上海|杭州|厦门|深圳|北京)/.test(clause)))notices.push('你朋友的安排等他自己加入后确认。');
+ const priorText=(state.turns||[]).filter(turn=>turn.role==='assistant').map(turn=>turn.text).join('\n');
+ const friendNote='你朋友的安排等他自己加入后确认。';
+ if(!priorText.includes(friendNote)&&dropped.some(clause=>/开车|赶回|回去|(?:周|星期|礼拜)[日天一二三四五六]|从|在(?:成都|重庆|上海|杭州|厦门|深圳|北京)/.test(clause)))notices.push(friendNote);
  const budget=own.match(/(?:我(?:的)?(?:个人)?|个人|每人)\s*(?:整趟)?(?:预算|上限)?\s*(?:是|为|最多|不超过|控制在|改成|改为|调整到|约|大概|大约)?\s*(\d+(?:\.\d+)?)\s*([千kK万])?/)
   ||(!/(?:总|全组|合计|大家)/.test(own)&&own.match(/(?:预算|上限)\s*(?:是|为|改成|改为|调整到|约|大概|大约)?\s*(\d+(?:\.\d+)?)\s*([千kK万])?/))
   ||((pending==='budget'&&!/(?:总|大家|一起|合计|他|她|朋友)/.test(input))&&input.match(/^(?:预算)?\s*(\d+(?:\.\d+)?)\s*([千kK万])?\s*(?:元|块)?[。！! ]*$/));
@@ -103,11 +140,12 @@ export function ruleTurn(state,text,{personal=false,now=Date.now(),openCities=fa
  if(!requirements.likes){const eat=own.match(/想(吃[^，,。；;]{1,12})/);if(eat)requirements.likes=[eat[1].trim()];}
  const affirmed=pending==='confirm-dates'&&/^(?:对的?|是的?|没错|确认|可以|好的?|嗯|行|没问题)(?:[的呀啊吧了！!。.\s]|$)/.test(input)&&!spoken.relative;
  if(affirmed)requirements.datesUnconfirmed=false;
- const draft=mergeDraft(previous,{setup,requirements},{openCities}),next=nextQuestion(draft,{personal,now,openCities});
+ const draft=mergeDraft(previous,{setup,requirements},{openCities}),next=nextQuestion(draft,{personal,now,openCities,peers});
  const answer=flowAnswer(input);
  const changed=JSON.stringify(draft)!==JSON.stringify(previous);
  const stock=next.key==='confirm-dates'?'':changed?'已放进草稿，尚未确认。':answer?'':'这段还没形成新的条件；演练版可以按下面的问题补充，也可以直接核对表单。';
- return {draft,pending:next.key,notices,answer:[answer,notices.join(' '),stock,next.text].filter(Boolean).join('\n'),source:'rules'};
+ const follow=followUpText(draft,{personal,now,openCities,peers,text:input,history:state.turns||[]});
+ return {draft,pending:next.key,notices,answer:[answer,notices.join(' '),stock,follow].filter(Boolean).join('\n'),source:'rules'};
 }
 
 export function flowAnswer(input){

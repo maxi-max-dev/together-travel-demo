@@ -28,6 +28,27 @@ export function nextTask(room) {
   return {view:status==='waiting-data'?'handoff':status==='waiting-activity'&&room.isOwner?'team':'watch', title:state?.[0]||'已交给系统，继续等合适的安排', body:state?.[1]||'后台会一起检查每个人的交通、共同住宿和必要活动。出现需要决定的变化，会留在这里。', label:status==='waiting-data'?'继续核价交接':status==='waiting-activity'&&room.isOwner?'查看必去项目':'查看跟进详情', tone:state?'warm':'good'};
 }
 
+export function stageChip(room){
+ const members=room?.members||[];
+ const ready=members.length>0&&members.every(member=>member.joined&&member.confirmed)&&!room.readyErrors?.length&&room.stage==='collecting';
+ return ready?{text:'大家都确认了，可以生成方案',tone:'good'}:null;
+}
+export function referencePriceLine(perPerson,groupTotal){
+ if(!Number.isFinite(perPerson)||!Number.isFinite(groupTotal))return '';
+ const yen=value=>`¥${Math.round(value).toLocaleString('zh-CN')}`;
+ return `人均约参考价 ${yen(perPerson)} · 全组参考价 ${yen(groupTotal)}`;
+}
+export function presentCandidates(plans){
+ const cost=plan=>{const amount=[plan?.estimateTotal,plan?.knownSubtotal,plan?.hotel?.estimateTotal,plan?.total].find(value=>Number.isFinite(value));return amount===undefined?Number.POSITIVE_INFINITY:amount;};
+ const kept=[],seen=new Set();
+ for(const plan of [...(plans||[])].sort((a,b)=>cost(a)-cost(b)||String(a.title).localeCompare(String(b.title),'zh'))){
+  const title=String(plan?.title||'').trim();
+  if(!title||seen.has(title))continue;
+  seen.add(title);kept.push(plan);
+  if(kept.length>=4)break;
+ }
+ return kept;
+}
 export function journeyProgress(room) {
   const conditions=room.members.length>=1&&room.members.every(m=>m.joined&&m.confirmed)&&!room.readyErrors?.length;
   const valid=!!room.plan&&room.plan.conditionVersion===room.conditionVersion;

@@ -14,7 +14,7 @@ export function mountIntake(root,{key,personal=false,initial={},saved,live=false
    const text=`<span class="sr-only">${t.role==='user'?'你':'助手'}：</span>${esc(t.text).replace(/\n/g,'<br>')}`;
    if(t.role!=='assistant')return `<div class="chat-message user">${text}</div>`;
    const progress=(t.progress||[]).map(p=>`<p class="chat-progress">${esc(p)}</p>`).join('');
-   const cards=(t.cards||[]).map((c,i)=>`<article class="chat-card"><strong>${esc(c.name)}</strong>${c.when||c.place?`<p>${esc([c.when,c.place].filter(Boolean).join(' · '))}</p>`:''}<p>${esc(c.priceLabel||'参考价')}</p><div class="inline-actions"><button type="button" data-card-apply="${ti}:${i}">加入我的条件</button><button type="button" data-card-wish="${ti}:${i}">加进愿望</button></div></article>`).join('');
+   const cards=(t.cards||[]).map((c,i)=>`<article class="chat-card"><strong>${esc(c.name)}</strong>${c.when||c.place?`<p>${esc([c.when,c.place].filter(Boolean).join(' · '))}</p>`:''}${c.priceLabel?`<p>${esc(c.priceLabel)}</p>`:''}<div class="inline-actions"><button type="button" data-card-apply="${ti}:${i}">加入我的条件</button><button type="button" data-card-wish="${ti}:${i}">加进愿望</button></div></article>`).join('');
    const replies=latest&&t.replies?.length?`<div class="chat-replies">${t.replies.map(r=>`<button type="button" data-reply="${esc(r)}">${esc(r)}</button>`).join('')}</div>`:'';
    return `<div class="chat-message assistant">${progress}${text}${cards}${replies}</div>`;
   };

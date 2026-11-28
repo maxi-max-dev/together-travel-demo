@@ -30,7 +30,8 @@ export function makeConversation(room,member,input,result,now){
  validateTurn(member,input);
  const state=conversationContext(room,member);
  const openCities=room.dataMode==='live';
- const next=result||ruleTurn(state,input.text,{personal:true,now,openCities});
+ const peers=room.members.filter(person=>person.confirmed&&person.id!==member.id&&person.profile?.start&&person.profile?.end).map(person=>({name:person.name,start:person.profile.start,end:person.profile.end}));
+ const next=result||ruleTurn(state,input.text,{personal:true,now,openCities,peers});
  return {revision:state.revision+1,profileRevision:state.profileRevision,draft:cleanDraft(next.draft,{openCities}),pending:next.pending,
   turns:[...state.turns,{role:'user',text:input.text.trim()},assistantTurn(next)].slice(-80),
   source:next.source,receipt:next.receipt,fallback:next.fallback,updatedAt:now};
