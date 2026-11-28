@@ -87,6 +87,9 @@ export const GLOBAL_DESTINATIONS = [
   '奥克兰', '皇后镇', '基督城', '罗托鲁瓦', '蒂卡波湖', '斐济', '大溪地'
 ];
 
+// Cities a new trip can actually use. Suggestions must not offer anything outside this list.
+export const OPEN_DESTINATIONS = ['上海', '成都', '杭州', '厦门'];
+
 export const ALL_DESTINATIONS = [...new Set([...CHINA_DESTINATIONS, ...GLOBAL_DESTINATIONS])];
 
 export const QUICK_PICKS = ['杭州', '成都', '大理', '三亚', '厦门', '东京', '首尔', '曼谷', '新加坡', '巴黎', '瑞士', '冰岛'];

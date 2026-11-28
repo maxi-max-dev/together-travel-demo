@@ -15,7 +15,11 @@ export class GroupCore {
  create(input={}) {
   const now=this.clock(),access=this.token(),ownerId=randomUUID(),dates=weekend(now);
   const name=limit(input.name,20);if(!name)fail('请填写你的称呼');
-  const destination=['上海','成都','杭州','厦门'].includes(input.destination)?input.destination:'成都';
+  // Inline on purpose: dist serves this file, so it cannot import public/destinations.mjs. Keep in step with OPEN_DESTINATIONS.
+  const open=['上海','成都','杭州','厦门'];
+  const named=limit(input.destination,20);
+  if(named&&!open.includes(named))fail(`${named}暂未开放，目前可选上海/成都/杭州/厦门。`);
+  const destination=named||'成都';
   const room={id:randomUUID(),title:limit(input.title,50)||`${destination}周末见`,destination,ownerId,revision:0,createdAt:now,updatedAt:now,
    conditionVersion:1,planVersion:0,stage:'collecting',roomMode:'twin',reserve:700,minHours:12,maxWait:120,
    arrangement:input.arrangement==='organizer'?'organizer':'shared',arrivalMode:input.arrivalMode==='independent'?'independent':'together',splitMode:'nights',roomGroups:{},retainedOrders:[],losses:[],

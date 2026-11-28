@@ -2,7 +2,7 @@ import {renderChangeComparison} from './change-comparison.mjs';
 import {renderHandoff,downloadHandoff} from './handoff-ui.mjs';
 import {renderAiItinerary,summarizeDays,quickWishesFor,getStops} from './ai-itinerary.mjs';
 import {TogetherTravelHooks} from './booking-hook.mjs';
-import {ALL_DESTINATIONS} from './destinations.mjs';
+import {OPEN_DESTINATIONS} from './destinations.mjs';
 import {nextTask,placeWishes} from './workspace-model.mjs';
 import {transport} from './transport.mjs';
 import {mountIntake,intakeState,seedIntake} from './intake-ui.mjs';
@@ -26,7 +26,7 @@ const note=(text,type='')=>`<div class="note ${type}">${text}</div>`;
 const pill=(text,cls='')=>`<span class="pill ${cls}">${text}</span>`;
 const avatar=(m,i=0)=>`<span class="avatar color-${i%6}">${esc(m.name.slice(-1))}</span>`;
 const section=(k,title,sub='')=>`<header class="section-head"><p class="eyebrow">${k}</p><h1>${title}</h1>${sub?`<p class="lead">${sub}</p>`:''}</header>`;
-const DEMO_CITIES=['上海','成都','杭州','厦门'];
+const DEMO_CITIES=OPEN_DESTINATIONS;
 const steps=[['overview','总览'],['mine','想法'],['team','大家的愿望'],['plan','方案'],['route','AI 路线图'],['watch','委托跟进'],['handoff','核价交接'],['book','清单']];
 const primaryTabs=[['overview','总览',['overview']],['mine','想法',['mine','team']],['plan','方案',['plan','route']],['book','清单',['book','watch','handoff']]];
 const stageNames={collecting:'先听听每个人的想法','awaiting-consent':'等大家确认委托',watching:'正在替大家跟进',paused:'这趟委托已暂停','needs-decision':'有变化，需要一起决定',ready:'条件满足，等大家决定',orders:'清单已准备，逐项确认',completed:'都安排好了，准备出发',stopped:'委托已撤回',expired:'已到决策时间'};
@@ -93,7 +93,7 @@ function topMembersBar(){
  }
  return `<div class="top-members" aria-label="同行成员状态">${room.members.map(m=>`<button type="button" data-action="${m.id===room.viewerId?'view:mine':room.isOwner?`edit-member:${m.id}`:'view:overview'}" class="top-member-btn ${m.id===room.viewerId?'selected':''}" title="${esc(memberState(m))}"><span class="member-status-dot ${m.confirmed?'confirmed':''}"></span>${esc(m.name)}${m.id===room.viewerId?' · 你':''}</button>`).join('')}</div>`;
 }
-function destDatalist(){return `<datalist id="all-destinations">${ALL_DESTINATIONS.map(c=>`<option value="${esc(c)}"></option>`).join('')}</datalist>`;}
+function destDatalist(){return `<datalist id="all-destinations">${OPEN_DESTINATIONS.map(c=>`<option value="${esc(c)}"></option>`).join('')}</datalist>`;}
 function encodeShare(r){
  const payload={t:r.title,d:r.destination,m:r.members.map(x=>({n:x.name,c:x.confirmed,o:x.profile?.origin,s:x.profile?.start,e:x.profile?.end,b:x.profile?.shareBudget?x.profile?.budget:null})),i:(r.ideas||[]).map(x=>x.title)};
  const bytes=new TextEncoder().encode(JSON.stringify(payload));
@@ -427,7 +427,7 @@ document.addEventListener('input',e=>{if(e.target.closest('.handoff-form'))e.tar
 document.addEventListener('change',e=>{if(e.target.closest('.handoff-form'))e.target.closest('.handoff-form').dataset.dirty='true';if(e.target.closest('form'))dirty=true;if(e.target.name==='strategy')syncStrategy();if(e.target.name==='intake-mode'){if(intakeState('landing').waiting){e.target.value=startMode;toast('等这段整理结束后再切换体验模式');return;}startMode=e.target.value;mountConversations();}});
 document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target,fd=new FormData(form),data=Object.fromEntries(fd);
  try{
- if(form.id==='quick-create-form'){const destination=String(data.destination||'').trim();if(!DEMO_CITIES.includes(destination)){toast('这版先支持上海、成都、杭州、厦门');return;}data.destination=destination;const count=Number(data.count);if(!Number.isInteger(count)||count<1||count>6){toast('请选择 1–6 位出行者');return;}data.count=count;if(busy)return;busy=true;const submit=form.querySelector('[type=submit]');submit.disabled=true;try{establish(await request('/api/v4/trips',{method:'POST',data,credential:null}),'overview');toast('旅行已创建，点右上角即可分享链接给朋友');}finally{busy=false;submit.disabled=false;}return;}
+ if(form.id==='quick-create-form'){const destination=String(data.destination||'').trim();if(!DEMO_CITIES.includes(destination)){toast(`${destination}暂未开放，目前可选上海/成都/杭州/厦门。`);return;}data.destination=destination;const count=Number(data.count);if(!Number.isInteger(count)||count<1||count>6){toast('请选择 1–6 位出行者');return;}data.count=count;if(busy)return;busy=true;const submit=form.querySelector('[type=submit]');submit.disabled=true;try{establish(await request('/api/v4/trips',{method:'POST',data,credential:null}),'overview');toast('旅行已创建，点右上角即可分享链接给朋友');}finally{busy=false;submit.disabled=false;}return;}
  if(form.id==='create-form'){if(busy)return;busy=true;const submit=form.querySelector('[type=submit]');submit.disabled=true;try{const state=intakeState('landing');establish(await request('/api/v4/trips',{method:'POST',data:{...data,conversation:{draft:state.draft,turns:state.turns}},credential:null}));const draft={setup:{...state.draft.setup,name:data.name,count:Number(data.count),destination:data.destination,arrangement:data.arrangement},requirements:{...state.draft.requirements,destinations:[data.destination]}};seedIntake(`${room.id}:${room.viewerId}:${room.viewerId}`,draft,state.turns);navigate('mine');fillProfileDraft(draft,state.turns);toast('已建好旅行，先核对你的条件；同行者仍待确认');}finally{busy=false;submit.disabled=false;}return;}
  if(form.id==='join-form'){establish(await request('/api/v4/join',{method:'POST',data:{invite:inviteToken,name:data.name},credential:null}));inviteToken='';return;}
  if(form.id==='profile-form'){await act(data.subjectId&&data.subjectId!==room.viewerId?'draft-profile':'profile',{memberId:data.subjectId,allowOrganizer:fd.has('allowOrganizer'),delegateFlex:fd.has('delegateFlex'),name:data.name,profileRevision:Number(data.profileRevision),profile:{...data,destinations:fd.getAll('destination'),budget:data.budgetMode==='open'?null:Number(data.budget),shareBudget:fd.has('shareBudget'),noRedEye:fd.has('noRedEye'),directOnly:fd.has('directOnly'),remember:fd.has('remember')}},'mine');return;}
@@ -493,7 +493,7 @@ async function init(){try{
   const shared=decodeShare(location.hash);
   if(shared&&shared.d){
    const list=Array.isArray(shared.m)&&shared.m.length?shared.m:[{n:'发起人'}];
-   if(!DEMO_CITIES.includes(shared.d)){toast('分享里的目的地这版还不能创建，请用上海、成都、杭州或厦门');history.replaceState(null,'',location.pathname);render();return;}
+   if(!DEMO_CITIES.includes(shared.d)){toast(`${shared.d}暂未开放，目前可选上海/成都/杭州/厦门。`);history.replaceState(null,'',location.pathname);render();return;}
    const created=await request('/api/v4/trips',{method:'POST',data:{name:list[0].n||'发起人',destination:shared.d,count:Math.max(1,Math.min(6,list.length)),title:shared.t},credential:null});
    establish(created,'overview');
    for(let idx=0;idx<list.length&&idx<room.members.length;idx++){
